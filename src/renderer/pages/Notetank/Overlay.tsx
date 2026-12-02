@@ -1,3 +1,4 @@
+import { SyncControl } from '../../components/SyncControl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Note } from '@shared/types'
 import { useFontSize } from '../../hooks/useFontSize'
@@ -10,13 +11,6 @@ const NotetankOverlay = () => {
   const [expandedNotes, setExpandedNotes] = useState<Set<string>>(new Set())
   const { fontSize, handleFontSizeChange } = useFontSize('notetank-font-size')
   const { armedForDelete, armForDelete, disarmDelete } = useDeleteArm()
-  const [syncStatus, setSyncStatus] = useState<string>('offline')
-
-  useEffect(() => {
-    void window.toodoo.sync.getStatus().then((s) => setSyncStatus(s.status))
-    const unsub = window.toodoo.onSyncStatusChanged((s) => setSyncStatus(s.status))
-    return unsub
-  }, [])
 
   const fetchNotes = useCallback(async () => {
     setIsLoading(true)
@@ -98,7 +92,7 @@ const NotetankOverlay = () => {
           </button>
         </div>
         <div className="topbar-controls no-drag">
-          <span className={`sync-dot sync-${syncStatus}`} title={`Sync: ${syncStatus}`} />
+          <SyncControl />
           <button className="font-btn" onClick={() => handleFontSizeChange(-1)}>
             A-
           </button>

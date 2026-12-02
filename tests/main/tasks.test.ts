@@ -4,17 +4,11 @@
  * Tests for task CRUD, project notes, sort ordering, and category recalculation.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 
-// Mock store to avoid real file I/O
-vi.mock('../../src/main/db/store', () => ({
-  readJsonFile: vi.fn(() => []),
-  writeJsonFile: vi.fn(),
-  ensureDir: vi.fn(),
-}))
+import { createTaskModel } from '@shared/tasks-model'
 
-import {
-  init,
+let {
   getTasks,
   addTask,
   updateTask,
@@ -26,13 +20,21 @@ import {
   getAllTasksRaw,
   getTaskById,
   replaceCache,
-} from '@main/db/tasks'
-import { readJsonFile, writeJsonFile } from '@main/db/store'
-
+} = createTaskModel()
 beforeEach(() => {
-  vi.clearAllMocks()
-  vi.mocked(readJsonFile).mockReturnValue([])
-  init('/tmp/test')
+  ;({
+    getTasks,
+    addTask,
+    updateTask,
+    reorderTask,
+    deleteTask,
+    addProjectNote,
+    updateProjectNote,
+    deleteProjectNote,
+    getAllTasksRaw,
+    getTaskById,
+    replaceCache,
+  } = createTaskModel())
 })
 
 describe('addTask', () => {
@@ -258,7 +260,7 @@ describe('deleteTask', () => {
     expect(getTasks()).toHaveLength(0)
 
     // Verify tombstone in persisted data
-    const lastWrite = vi.mocked(writeJsonFile).mock.calls.at(-1)![1] as Array<Record<string, unknown>>
+    const lastWrite = getAllTasksRaw() as unknown as Array<Record<string, unknown>>
     const deleted = lastWrite.find((t) => t.id === 'del-1')
     expect(deleted).toBeDefined()
     expect(deleted!.deletedAt).toBeTypeOf('number')
@@ -349,7 +351,7 @@ describe('deleteProjectNote', () => {
     expect(task.projectNotes?.length ?? 0).toBe(0)
 
     // Verify tombstone in persisted data
-    const lastWrite = vi.mocked(writeJsonFile).mock.calls.at(-1)![1] as Array<Record<string, unknown>>
+    const lastWrite = getAllTasksRaw() as unknown as Array<Record<string, unknown>>
     const parentTask = lastWrite.find((t) => t.id === 'task-p') as Record<string, unknown>
     const notes = parentTask.projectNotes as Array<Record<string, unknown>>
     expect(notes).toHaveLength(1)
@@ -380,7 +382,7 @@ describe('sync helpers', () => {
     expect(getTaskById('nonexistent')).toBeUndefined()
   })
 
-  it('replaceCache should overwrite cache and persist', () => {
+  it('replaceCache should replace the model snapshot', () => {
     addTask({ id: 'old', title: 'Old Task', category: 'hot' })
     expect(getTasks()).toHaveLength(1)
 
@@ -408,6 +410,5 @@ describe('sync helpers', () => {
 
     expect(getTasks()).toHaveLength(2)
     expect(getTasks()[0].id).toBe('new-1')
-    expect(writeJsonFile).toHaveBeenCalled()
   })
 })

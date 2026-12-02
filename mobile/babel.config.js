@@ -7,6 +7,7 @@ module.exports = {
       'module-resolver',
       {
         root: ['.'],
+        extensions: ['.ts', '.tsx', '.js', '.jsx', '.json'],
         alias: {
           '@shared': path.resolve(__dirname, '..', 'src', 'shared'),
         },

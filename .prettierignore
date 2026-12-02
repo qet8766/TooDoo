@@ -6,3 +6,5 @@ package-lock.json
 
 # mobile/ is a separate package with its own pinned Prettier 2 toolchain
 mobile
+
+supabase/.temp

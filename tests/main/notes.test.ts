@@ -4,31 +4,13 @@
  * Tests for Notetank note CRUD operations.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 
-// Mock store to avoid real file I/O
-vi.mock('../../src/main/db/store', () => ({
-  readJsonFile: vi.fn(() => []),
-  writeJsonFile: vi.fn(),
-  ensureDir: vi.fn(),
-}))
+import { createNoteModel } from '@shared/notes-model'
 
-import {
-  init,
-  getNotes,
-  addNote,
-  updateNote,
-  deleteNote,
-  getAllNotesRaw,
-  getNoteById,
-  replaceCache,
-} from '@main/db/notes'
-import { readJsonFile, writeJsonFile } from '@main/db/store'
-
+let { getNotes, addNote, updateNote, deleteNote, getAllNotesRaw, getNoteById, replaceCache } = createNoteModel()
 beforeEach(() => {
-  vi.clearAllMocks()
-  vi.mocked(readJsonFile).mockReturnValue([])
-  init('/tmp/test')
+  ;({ getNotes, addNote, updateNote, deleteNote, getAllNotesRaw, getNoteById, replaceCache } = createNoteModel())
 })
 
 describe('addNote', () => {
@@ -125,7 +107,7 @@ describe('deleteNote', () => {
     expect(getNotes()).toHaveLength(0)
 
     // Verify tombstone in persisted data
-    const lastWrite = vi.mocked(writeJsonFile).mock.calls.at(-1)![1] as Array<Record<string, unknown>>
+    const lastWrite = getAllNotesRaw() as unknown as Array<Record<string, unknown>>
     const deleted = lastWrite.find((n) => n.id === 'del')
     expect(deleted).toBeDefined()
     expect(deleted!.deletedAt).toBeTypeOf('number')
@@ -168,7 +150,7 @@ describe('sync helpers', () => {
     expect(getNoteById('nonexistent')).toBeUndefined()
   })
 
-  it('replaceCache should overwrite cache and persist', () => {
+  it('replaceCache should replace the model snapshot', () => {
     addNote({ id: 'old', title: 'Old Note', content: 'Body' })
     expect(getNotes()).toHaveLength(1)
 
@@ -180,6 +162,5 @@ describe('sync helpers', () => {
 
     expect(getNotes()).toHaveLength(2)
     expect(getNotes()[0].id).toBe('new-1')
-    expect(writeJsonFile).toHaveBeenCalled()
   })
 })

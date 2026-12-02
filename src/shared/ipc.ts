@@ -1,5 +1,7 @@
 import type { Note, ProjectNote, Task, TaskCategory } from './types'
 import type { Result } from './result'
+import type { Conflict } from './sync-state'
+import type { UpdateStatus } from './releases'
 
 // IPC Channel constants - single source of truth
 export const IPC = {
@@ -27,6 +29,14 @@ export const IPC = {
   // Sync
   SYNC_STATUS: 'sync:status',
   SYNC_STATUS_CHANGED: 'sync:status-changed',
+  SYNC_RETRY: 'sync:retry',
+  SYNC_CONFLICTS: 'sync:conflicts',
+  SYNC_RESOLVE: 'sync:resolve',
+  UPDATE_STATUS: 'update:status',
+  UPDATE_CHANGED: 'update:changed',
+  UPDATE_CHECK: 'update:check',
+  UPDATE_INSTALL: 'update:install',
+  UPDATE_DOWNLOAD_PAGE: 'update:download-page',
   // Window control
   QUICK_ADD_OPEN: 'quick-add:open',
   NOTE_EDITOR_OPEN: 'note-editor:open',
@@ -113,8 +123,11 @@ export type AuthStatusPayload = {
 export type SyncReason = 'network' | 'auth' | 'validation' | 'unknown'
 
 export type SyncStatusPayload = {
-  status: 'synced' | 'syncing' | 'offline' | 'error' | 'auth-expired'
+  status: 'synced' | 'syncing' | 'offline' | 'error' | 'auth-expired' | 'pending' | 'conflict' | 'update-required'
+  minimumVersion?: string
   reason?: SyncReason
+  pendingCount?: number
+  conflictCount?: number
 }
 
 // --- Channel Map ---
@@ -129,6 +142,13 @@ export type SyncStatusPayload = {
 // they don't return values and don't benefit from response typing.
 
 export type ChannelMap = {
+  [IPC.UPDATE_STATUS]: { payload: void; response: UpdateStatus }
+  [IPC.UPDATE_CHECK]: { payload: void; response: void }
+  [IPC.UPDATE_INSTALL]: { payload: void; response: Result<void> }
+  [IPC.UPDATE_DOWNLOAD_PAGE]: { payload: void; response: void }
+  [IPC.SYNC_RETRY]: { payload: void; response: void }
+  [IPC.SYNC_CONFLICTS]: { payload: void; response: Conflict[] }
+  [IPC.SYNC_RESOLVE]: { payload: { id: string; choice: 'local' | 'remote' }; response: Result<void> }
   [IPC.TASKS_LIST]: { payload: void; response: Task[] }
   [IPC.TASKS_ADD]: { payload: TaskCreatePayload; response: Result<Task> }
   [IPC.TASKS_UPDATE]: { payload: TaskUpdatePayload; response: Result<Task | null> }

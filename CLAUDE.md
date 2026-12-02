@@ -34,7 +34,7 @@ Electron three-process model with path aliases `@main`, `@preload`, `@renderer`,
 
 **Windows.** Two types (`src/main/windows/base.ts`): `overlay` (frameless, transparent, always-on-top, resizable) and `popup` (appears at cursor). Singleton per type. Overlay + notetank share one window via hash routing; quick-add and note-editor are separate popups.
 
-**Data.** Local JSON in `app.getPath('userData')/data/`. Modules under `src/main/db/`: `store.ts` (atomic tmp+rename write), `tasks.ts`/`notes.ts` (in-memory caches + CRUD), `queue.ts` (FIFO mutation serializer), `database.ts` (facade, calls `pushEntity` after each mutation). Mutations return `Result<T>` from `src/shared/result.ts`. Validation rules in `src/shared/validation.ts`. Disk data is sanitized via `sanitizeTasks()`/`sanitizeNotes()` for schema drift.
+**Data.** Desktop stores one atomic document at `app.getPath('userData')/data/sync-v2.json`; mobile stores the same document in AsyncStorage at `@toodoo/sync-v2`. `src/shared/sync-repository.ts` serializes writes and saves the cached server rows and durable outbox together before publishing changes. Shared `tasks-model.ts` and `notes-model.ts` contain domain CRUD. Mutations return `Result<T>`. Failed writes must not change visible state. Unreadable sync data fails closed; never reset an unreadable outbox to empty.
 
 **Soft delete.** All entities use `deletedAt?: number`. `getTasks()`/`getNotes()` filter tombstones; mutating fns guard against operating on deleted records.
 
@@ -44,11 +44,12 @@ Electron three-process model with path aliases `@main`, `@preload`, `@renderer`,
 
 Supabase project `envrmnyjyxwqhmfpvajd`. Tables: `tasks`, `project_notes`, `notes`. RLS by `auth.uid() = user_id`. Timezone `Asia/Seoul`. Auth user `qet8766@naver.com`.
 
-- **Push-on-mutate:** `pushEntity()` after every mutation, fire-and-forget, serialized in a global push chain. No-op when offline or signed out.
-- **Pull-on-focus:** `browser-window-focus` → fetch all rows, merge inside the mutation queue, `replaceCache`, broadcast.
-- **Dirty-push-on-reconnect:** on offline→online (30s poll) and startup, push entities where `updatedAt > lastSyncedAt` (watermark in `sync-meta.json`), then pull. Watermark advances only if **all** pushes succeed.
-- **Merge rule:** `remote.updatedAt >= local.updatedAt` → remote wins (ties go to remote). Server trigger `set_updated_at()` in migration 002 overrides client `updated_at` with `now()` — server is the canonical clock.
-- **Project notes** merge independently from their parent task.
+- **Protocol v2 (breaking change):** migration `003_revision_sync.sql` adds revisions and makes `sync_apply` the only authenticated write path. Legacy clients become read-only. Old desktop files and mobile keys remain untouched for recovery. The new store starts with a cloud download, never a timestamp-derived upload.
+- **Local edits:** only explicit mutations enter the durable outbox. Each immutable operation has a UUID, entity/table, base server revision, and payload. Queued edits to one item form a revision sequence. Project notes queue independently of their parent.
+- **Server:** `sync_apply` atomically checks the expected revision and increments it. A per-user operation ledger makes retries idempotent and retains the previous row for recovery. No unconditional upserts, hard deletes, or client-controlled revisions. The protected function checks `auth.uid()` and parent ownership; normal clients only have SELECT access to tables.
+- **Downloads:** paginated reads update cached server rows by revision. Visible state overlays pending edits, so downloads cannot erase offline work. `updatedAt` is for display, never conflict resolution or dirty detection.
+- **Conflicts:** retain both copies and block uploads for that entity. Sync controls let the user keep the cloud copy or submit the local copy against the displayed cloud revision. Another concurrent edit causes another conflict.
+- **Lifecycle:** synchronize after edits, startup/sign-in, focus/foreground, reconnect, and every 30 seconds while active. The shared runner serves both platforms. Only show `synced` after uploads and downloads succeed, with no pending operations or conflicts.
 - **Type mappers** in `src/shared/supabase-types.ts` handle camelCase↔snake_case and Unix ms↔ISO. `scheduledDate` uses **local (KST) midnight**, not UTC.
 - **Auth:** email/password, session persisted to `{userData}/auth-session.json`. IPC: `auth:*`, `sync:*` exposed via `window.toodoo.auth.*` / `window.toodoo.sync.*`.
 

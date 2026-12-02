@@ -1,7 +1,7 @@
 {
   "name": "toodoo",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Always-on-top todo overlay with global hotkey quick-add popups.",
   "author": "TooDoo",
   "type": "module",
@@ -20,7 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:ui": "vitest --ui",
     "test:e2e": "npm run build && playwright test",
-    "audit:security": "npm audit --audit-level=moderate"
+    "audit:security": "npm audit --audit-level=moderate",
+    "release:require": "node scripts/require-release.mjs"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -43,14 +44,14 @@
       "buildResources": "build",
       "output": "release"
     },
+    "publish": {
+      "provider": "github",
+      "owner": "qet8766",
+      "repo": "TooDoo",
+      "releaseType": "draft"
+    },
     "win": {
       "target": [
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        },
         {
           "target": "nsis",
           "arch": [
@@ -64,8 +65,9 @@
       "icon": "build/icon.png"
     },
     "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "${productName}-${version}-Setup.${ext}",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
@@ -75,12 +77,14 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.103.2",
+    "electron-updater": "^6.8.11",
     "fractional-indexing": "^3.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.1.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@eslint/js": "^9.39.1",
     "@playwright/test": "^1.58.0",
     "@testing-library/jest-dom": "^6.9.1",

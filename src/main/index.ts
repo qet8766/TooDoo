@@ -7,7 +7,6 @@ import {
   deleteTask,
   getTasks,
   initDatabase,
-  enqueueSync,
   updateTask,
   updateProjectNote,
   reorderTask,
@@ -19,7 +18,7 @@ import {
 import { app, BrowserWindow, ipcMain } from './electron'
 import { IPC, type AuthSignInPayload } from '@shared/ipc'
 import { initSupabase, restoreSession, signIn, signOut, getAuthStatus } from './db/sync/supabase'
-import { initSync, getSyncStatus, getSyncReason, syncDirtyAndPull } from './db/sync/sync'
+import { initSync, getSyncSnapshot, getConflicts, resolveSyncConflict, syncNow } from './db/sync/sync'
 import {
   configureRendererTarget,
   createTooDooOverlay,
@@ -31,6 +30,7 @@ import {
 import { registerShortcut, unregisterShortcut, SHORTCUTS } from './shortcuts'
 import { handle } from './ipc-factory'
 import { broadcastTaskChange, broadcastNotesChange } from './broadcast'
+import { initUpdates, getUpdateStatus, checkForUpdates, installUpdate, openDownloadPage } from './updates'
 
 // --- Single Instance Lock ---
 // When a new instance starts, the OLD instance quits to let the new one take over.
@@ -93,7 +93,7 @@ const bootstrap = async () => {
   configureRendererTarget({ devServerUrl, indexHtml })
 
   // Initialize database (loads local JSON files)
-  initDatabase()
+  await initDatabase()
 
   // Initialize Supabase client and attempt session restore
   const userDataPath = app.getPath('userData')
@@ -101,11 +101,12 @@ const bootstrap = async () => {
   const sessionRestored = await restoreSession()
 
   // Initialize sync engine (wires focus listener, starts connectivity polling)
-  initSync(userDataPath, enqueueSync)
+  initSync()
+  initUpdates()
 
   // If session was restored, do an initial sync
   if (sessionRestored) {
-    void syncDirtyAndPull()
+    void syncNow()
   }
 
   // Now show the main overlay and register shortcuts
@@ -139,10 +140,21 @@ app.on('before-quit', () => {
 })
 
 // --- Auth & Sync Handlers ---
-handle(IPC.AUTH_SIGN_IN, (p: AuthSignInPayload) => signIn(p.email, p.password))
+handle(IPC.AUTH_SIGN_IN, async (p: AuthSignInPayload) => {
+  const result = await signIn(p.email, p.password)
+  if (result.success) void syncNow()
+  return result
+})
 handle(IPC.AUTH_SIGN_OUT, () => signOut())
 handle(IPC.AUTH_STATUS, () => getAuthStatus())
-handle(IPC.SYNC_STATUS, () => ({ status: getSyncStatus(), reason: getSyncReason() }))
+handle(IPC.SYNC_STATUS, getSyncSnapshot)
+handle(IPC.UPDATE_STATUS, getUpdateStatus)
+handle(IPC.UPDATE_CHECK, checkForUpdates)
+handle(IPC.UPDATE_INSTALL, installUpdate)
+handle(IPC.UPDATE_DOWNLOAD_PAGE, openDownloadPage)
+handle(IPC.SYNC_RETRY, syncNow)
+handle(IPC.SYNC_CONFLICTS, getConflicts)
+handle(IPC.SYNC_RESOLVE, (p: { id: string; choice: 'local' | 'remote' }) => resolveSyncConflict(p.id, p.choice))
 
 // --- Task Handlers ---
 handle(IPC.TASKS_LIST, getTasks)

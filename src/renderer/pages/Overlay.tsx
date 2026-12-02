@@ -1,3 +1,4 @@
+import { SyncControl } from '../components/SyncControl'
 import { useCallback, useEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from 'react'
 import type { ProjectNote, TaskCategory } from '@shared/types'
 import { calculateDDay, getDDayUrgency } from '@shared/category-calculator'
@@ -22,7 +23,6 @@ const TooDooOverlay = () => {
   const { fontSize, handleFontSizeChange } = useFontSize('toodoo-font-size')
   const { armedForDelete, armForDelete, disarmDelete, deleteTimers } = useDeleteArm()
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
-  const [syncStatus, setSyncStatus] = useState<string>('offline')
   const [showSignIn, setShowSignIn] = useState(false)
   const [signInForm, setSignInForm] = useState({ email: '', password: '' })
   const [signInError, setSignInError] = useState('')
@@ -51,11 +51,6 @@ const TooDooOverlay = () => {
   }, [isCalendarOpen])
 
   // Sync + auth status subscriptions.
-  useEffect(() => {
-    void window.toodoo.sync.getStatus().then((s) => setSyncStatus(s.status))
-    const unsub = window.toodoo.onSyncStatusChanged((s) => setSyncStatus(s.status))
-    return unsub
-  }, [])
 
   useEffect(() => {
     void window.toodoo.auth.getStatus().then((status) => {
@@ -317,7 +312,7 @@ const TooDooOverlay = () => {
           </>
         )}
         <div className="topbar-controls no-drag">
-          <span className={`sync-dot sync-${syncStatus}`} title={`Sync: ${syncStatus}`} />
+          <SyncControl />
           <button className="font-btn" onClick={() => handleFontSizeChange(-1)}>
             A-
           </button>

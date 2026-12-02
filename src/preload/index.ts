@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { UpdateStatus } from '@shared/releases'
 import {
   IPC,
   type AuthStatusPayload,
@@ -82,6 +83,9 @@ const onAuthStatusChanged = (callback: (status: AuthStatusPayload) => void): (()
 
 const syncApi = {
   getStatus: () => invoke(IPC.SYNC_STATUS),
+  retry: () => invoke(IPC.SYNC_RETRY),
+  getConflicts: () => invoke(IPC.SYNC_CONFLICTS),
+  resolve: (id: string, choice: 'local' | 'remote') => invoke(IPC.SYNC_RESOLVE, { id, choice }),
 }
 
 const onSyncStatusChanged = (callback: (status: SyncStatusPayload) => void): (() => void) =>
@@ -106,6 +110,13 @@ const resizeWindow = (deltaWidth: number, deltaHeight: number) =>
 // --- Exposed API ---
 
 const api = {
+  updates: {
+    getStatus: () => invoke(IPC.UPDATE_STATUS),
+    check: () => invoke(IPC.UPDATE_CHECK),
+    install: () => invoke(IPC.UPDATE_INSTALL),
+    openDownloadPage: () => invoke(IPC.UPDATE_DOWNLOAD_PAGE),
+    onChanged: (callback: (status: UpdateStatus) => void) => subscribe(IPC.UPDATE_CHANGED, callback),
+  },
   tasks: tasksApi,
   onTasksChanged,
   notes: notesApi,
