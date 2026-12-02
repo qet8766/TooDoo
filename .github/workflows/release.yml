@@ -36,8 +36,8 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             if ($draft -ne 'true') { throw "Release $tag is already published. Bump the package version." }
             # A failed build may have left an unpublished draft at an older commit.
-            gh api --method PATCH "repos/$env:GITHUB_REPOSITORY/git/refs/tags/$tag" -f "sha=$env:GITHUB_SHA" -F force=true
-            if ($LASTEXITCODE -ne 0) { throw 'Could not update the unpublished release tag.' }
+            gh release edit $tag --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'Could not update the draft release target.' }
           } else {
             gh release create $tag --target $env:GITHUB_SHA --draft --title "TooDoo $tag" --notes-file docs/release-notes.md
             if ($LASTEXITCODE -ne 0) { throw 'Could not create draft release.' }
