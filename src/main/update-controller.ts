@@ -51,8 +51,13 @@ export class UpdateController {
   }
 
   failed(error: Error): void {
+    const failedInstall = this.installing
+    if (failedInstall) {
+      this.installing = false
+      this.options.cancelQuit()
+    }
     // A failed check must not discard a previously verified installer.
-    this.set({ phase: this.state.phase === 'ready' ? 'ready' : 'error', message: error.message })
+    this.set({ phase: !failedInstall && this.state.phase === 'ready' ? 'ready' : 'error', message: error.message })
   }
 
   check = async (): Promise<void> => {
@@ -78,6 +83,7 @@ export class UpdateController {
     try {
       await this.options.prepareForQuit()
       this.options.install()
+      if (!this.installing) return fail(this.state.message ?? 'The update installer could not start.')
       return ok(undefined)
     } catch (error) {
       this.installing = false
